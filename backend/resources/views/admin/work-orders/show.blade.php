@@ -7,29 +7,42 @@
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
                 <h1 class="text-3xl font-bold text-gray-800 font-mono">{{ $workOrder->order_no }}</h1>
-                <span class="px-3 py-1 rounded-full text-sm font-medium
-                    @if($workOrder->status === 'PENDING')      bg-gray-100 text-gray-700
-                    @elseif($workOrder->status === 'IN_PROGRESS') bg-blue-100 text-blue-700
-                    @elseif($workOrder->status === 'BLOCKED')   bg-red-100 text-red-700
-                    @elseif($workOrder->status === 'DONE')      bg-green-100 text-green-700
-                    @else                                       bg-gray-100 text-gray-400
-                    @endif">
-                    {{ str_replace('_', ' ', $workOrder->status) }}
-                </span>
+                @include('components.wo-status-badge', ['status' => $workOrder->status])
             </div>
             <p class="text-gray-500 mt-1">
                 Created {{ $workOrder->created_at->diffForHumans() }}
                 @if($workOrder->productType) · {{ $workOrder->productType->name }} @endif
             </p>
         </div>
-        <div class="flex gap-2">
-            @if(!in_array($workOrder->status, ['DONE','CANCELLED']))
+        <div class="flex flex-wrap gap-2">
+            @if($workOrder->status === 'PENDING')
+                <form method="POST" action="{{ route('admin.work-orders.accept', $workOrder) }}">@csrf
+                    <button class="btn-touch btn-primary text-sm">Accept</button>
+                </form>
+                <form method="POST" action="{{ route('admin.work-orders.reject', $workOrder) }}"
+                      onsubmit="return confirm('Reject this work order?')">@csrf
+                    <button class="btn-touch btn-secondary text-sm text-red-600">Reject</button>
+                </form>
+            @elseif($workOrder->status === 'ACCEPTED')
+                <form method="POST" action="{{ route('admin.work-orders.reject', $workOrder) }}"
+                      onsubmit="return confirm('Reject this work order?')">@csrf
+                    <button class="btn-touch btn-secondary text-sm text-red-600">Reject</button>
+                </form>
+            @elseif($workOrder->status === 'IN_PROGRESS')
+                <form method="POST" action="{{ route('admin.work-orders.pause', $workOrder) }}">@csrf
+                    <button class="btn-touch btn-secondary text-sm text-yellow-700">Pause</button>
+                </form>
+            @elseif($workOrder->status === 'PAUSED')
+                <form method="POST" action="{{ route('admin.work-orders.resume', $workOrder) }}">@csrf
+                    <button class="btn-touch btn-primary text-sm">Resume</button>
+                </form>
+            @endif
+            @if(!in_array($workOrder->status, ['DONE', 'REJECTED', 'CANCELLED']))
                 <a href="{{ route('admin.work-orders.edit', $workOrder) }}" class="btn-touch btn-secondary text-sm">Edit</a>
                 <form method="POST" action="{{ route('admin.work-orders.cancel', $workOrder) }}"
-                      onsubmit="return confirm('Cancel this work order?')">
-                    @csrf
+                      onsubmit="return confirm('Cancel this work order?')">@csrf
                     <button class="btn-touch btn-secondary text-sm text-orange-600">Cancel</button>
                 </form>
             @endif

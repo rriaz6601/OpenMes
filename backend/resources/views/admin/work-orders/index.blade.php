@@ -25,7 +25,7 @@
                 <label class="form-label">Status</label>
                 <select name="status" class="form-input w-full">
                     <option value="">All statuses</option>
-                    @foreach(['PENDING','IN_PROGRESS','BLOCKED','DONE','CANCELLED'] as $s)
+                    @foreach(['PENDING','ACCEPTED','IN_PROGRESS','PAUSED','BLOCKED','DONE','REJECTED','CANCELLED'] as $s)
                         <option value="{{ $s }}" @selected(request('status') === $s)>{{ str_replace('_', ' ', $s) }}</option>
                     @endforeach
                 </select>
@@ -75,15 +75,7 @@
                             <td class="px-4 py-3 text-sm text-gray-600">{{ $wo->line->name ?? '—' }}</td>
                             <td class="px-4 py-3 text-sm text-gray-600">{{ $wo->productType->name ?? '—' }}</td>
                             <td class="px-4 py-3">
-                                <span class="px-2 py-1 rounded-full text-xs font-medium
-                                    @if($wo->status === 'PENDING')      bg-gray-100 text-gray-700
-                                    @elseif($wo->status === 'IN_PROGRESS') bg-blue-100 text-blue-700
-                                    @elseif($wo->status === 'BLOCKED')   bg-red-100 text-red-700
-                                    @elseif($wo->status === 'DONE')      bg-green-100 text-green-700
-                                    @else                                bg-gray-100 text-gray-400
-                                    @endif">
-                                    {{ str_replace('_', ' ', $wo->status) }}
-                                </span>
+                                @include('components.wo-status-badge', ['status' => $wo->status])
                             </td>
                             <td class="px-4 py-3 text-sm text-gray-600">
                                 @php $pct = $wo->planned_qty > 0 ? min(($wo->produced_qty / $wo->planned_qty) * 100, 100) : 0 @endphp
@@ -104,20 +96,42 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3">
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-1">
                                     <a href="{{ route('admin.work-orders.show', $wo) }}" class="text-sm text-blue-600 hover:underline">View</a>
-                                    @if(!in_array($wo->status, ['DONE', 'CANCELLED']))
+                                    @if(!in_array($wo->status, ['DONE', 'REJECTED', 'CANCELLED']))
                                         <a href="{{ route('admin.work-orders.edit', $wo) }}" class="text-sm text-gray-600 hover:underline">Edit</a>
+                                    @endif
+                                    @if($wo->status === 'PENDING')
+                                        <form method="POST" action="{{ route('admin.work-orders.accept', $wo) }}">@csrf
+                                            <button class="text-sm text-green-600 hover:underline font-medium">Accept</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('admin.work-orders.reject', $wo) }}"
+                                              onsubmit="return confirm('Reject work order {{ $wo->order_no }}?')">@csrf
+                                            <button class="text-sm text-red-500 hover:underline">Reject</button>
+                                        </form>
+                                    @elseif($wo->status === 'ACCEPTED')
+                                        <form method="POST" action="{{ route('admin.work-orders.reject', $wo) }}"
+                                              onsubmit="return confirm('Reject work order {{ $wo->order_no }}?')">@csrf
+                                            <button class="text-sm text-red-500 hover:underline">Reject</button>
+                                        </form>
+                                    @elseif($wo->status === 'IN_PROGRESS')
+                                        <form method="POST" action="{{ route('admin.work-orders.pause', $wo) }}">@csrf
+                                            <button class="text-sm text-yellow-600 hover:underline">Pause</button>
+                                        </form>
+                                    @elseif($wo->status === 'PAUSED')
+                                        <form method="POST" action="{{ route('admin.work-orders.resume', $wo) }}">@csrf
+                                            <button class="text-sm text-blue-600 hover:underline font-medium">Resume</button>
+                                        </form>
+                                    @endif
+                                    @if(!in_array($wo->status, ['DONE', 'REJECTED', 'CANCELLED']))
                                         <form method="POST" action="{{ route('admin.work-orders.cancel', $wo) }}"
-                                              onsubmit="return confirm('Cancel this work order?')">
-                                            @csrf
+                                              onsubmit="return confirm('Cancel this work order?')">@csrf
                                             <button class="text-sm text-orange-600 hover:underline">Cancel</button>
                                         </form>
                                     @endif
-                                    @if(!$wo->batches_count && in_array($wo->status, ['PENDING','CANCELLED']))
+                                    @if(!$wo->batches_count && in_array($wo->status, ['PENDING','REJECTED','CANCELLED']))
                                         <form method="POST" action="{{ route('admin.work-orders.destroy', $wo) }}"
-                                              onsubmit="return confirm('Delete work order {{ $wo->order_no }}?')">
-                                            @csrf
+                                              onsubmit="return confirm('Delete work order {{ $wo->order_no }}?')">@csrf
                                             @method('DELETE')
                                             <button class="text-sm text-red-500 hover:underline">Delete</button>
                                         </form>
